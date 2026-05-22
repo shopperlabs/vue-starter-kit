@@ -1,0 +1,26 @@
+{
+  "name": "shopperlabs/vue-starter-kit",
+  "description": "An Inertia + Vue 3 storefront starter kit for Shopper, featuring product browsing, cart, checkout, Stripe payment and order management.",
+  "keywords": [
+    "shopper",
+    "vue",
+    "inertia",
+    "e-commerce",
+    "storefront",
+    "starter-kit",
+    "laravel"
+  ],
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Arthur Monney",
+      "email": "arthur@shopperlabs.co"
+    }
+  ],
+  "extra": {
+    "shopper": {
+      "name": "Vue Starter Kit",
+      "description": "An Inertia + Vue 3 storefront with Tailwind CSS v4, Wayfinder routes, multi-currency zones, cart, checkout, Stripe payment and order management."
+    }
+  }
+}
