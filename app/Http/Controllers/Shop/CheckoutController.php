@@ -11,9 +11,11 @@ use App\Actions\CreateOrder;
 use App\Actions\ZoneSessionManager;
 use App\CheckoutSession;
 use App\Http\Controllers\Controller;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,6 +23,7 @@ use Shopper\Cart\CartManager;
 use Shopper\Cart\CartSessionManager;
 use Shopper\Core\Enum\AddressType;
 use Shopper\Core\Enum\PaymentStatus;
+use Shopper\Core\Models\Order;
 use Shopper\Payment\Enum\TransactionStatus;
 use Shopper\Payment\Enum\TransactionType;
 use Shopper\Payment\Facades\Payment;
@@ -43,9 +46,11 @@ final class CheckoutController extends Controller
         $context = resolve(CartManager::class)->calculate($cart);
 
         $checkoutCartId = session()->get('checkout_cart_id');
+
         if ($checkoutCartId !== null && $checkoutCartId !== $cart->id) {
             session()->forget([CheckoutSession::KEY, 'stripe_payment', 'stripe_intent_id', 'checkout_cart_id']);
         }
+
         session()->put('checkout_cart_id', $cart->id);
 
         $checkout = session()->get(CheckoutSession::KEY, []);
@@ -54,12 +59,14 @@ final class CheckoutController extends Controller
         $payment = data_get($checkout, 'payment.0');
 
         $deliveryOptions = [];
+
         if ($shippingAddress) {
             $packages = resolve(BuildShippingPackages::class)->handle();
             $deliveryOptions = resolve(FetchDeliveryRates::class)->handle($shippingAddress, $packages);
         }
 
         $paymentOptions = [];
+
         if ($countryId = data_get($shippingAddress, 'country_id')) {
             $paymentOptions = resolve(FetchPaymentMethods::class)->handle($countryId);
         }
@@ -294,6 +301,24 @@ final class CheckoutController extends Controller
                 ->withErrors(['payment' => __('Invalid payment session.')]);
         }
 
+        $lock = Cache::lock('stripe.return.'.$intentId, 15);
+
+        try {
+            $lock->block(10);
+        } catch (LockTimeoutException) {
+            return redirect()->route('shop.checkout.index')
+                ->withErrors(['payment' => __('Your payment is still being processed. Please wait a moment.')]);
+        }
+
+        try {
+            return $this->finalizeStripeReturn($intentId, $redirectStatus);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function finalizeStripeReturn(string $intentId, string $redirectStatus): RedirectResponse
+    {
         $existingTransaction = PaymentTransaction::query()
             ->where('reference', $intentId)
             ->first();
@@ -314,7 +339,7 @@ final class CheckoutController extends Controller
         }
 
         try {
-            $order = DB::transaction(function () use ($intentId, $intentStatus): \Shopper\Core\Models\Order {
+            $order = DB::transaction(function () use ($intentId, $intentStatus): Order {
                 $order = resolve(CreateOrder::class)->handle();
                 $this->attachStripeIntentToOrder($order, $intentId, $intentStatus);
 
@@ -355,7 +380,7 @@ final class CheckoutController extends Controller
         return [$selected, null];
     }
 
-    private function attachStripeIntentToOrder(\Shopper\Core\Models\Order $order, string $intentId, ?string $status): void
+    private function attachStripeIntentToOrder(Order $order, string $intentId, ?string $status): void
     {
         $secret = (string) config('shopper.payment.drivers.stripe.credentials.secret_key');
 

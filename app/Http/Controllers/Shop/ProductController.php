@@ -84,6 +84,13 @@ final class ProductController extends Controller
             $product->append('stock');
         }
 
+        if (filled($product->description)) {
+            $product->setAttribute(
+                'description',
+                str($product->description)->sanitizeHtml()->toString(),
+            );
+        }
+
         return Inertia::render('shop/product', [
             'product' => $product,
             'variantOptions' => $variantOptions,

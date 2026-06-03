@@ -65,10 +65,10 @@ export function useCurrentUrl(): UseCurrentUrlReturn {
     return isCurrentUrl(urlToCheck, currentUrl, true);
   }
 
-  function whenCurrentUrl(
+  function whenCurrentUrl<TValue>(
     urlToCheck: NonNullable<InertiaLinkProps['href']>,
-    ifTrue: any,
-    ifFalse: any = null,
+    ifTrue: TValue,
+    ifFalse: TValue | null = null,
   ) {
     return isCurrentUrl(urlToCheck) ? ifTrue : ifFalse;
   }

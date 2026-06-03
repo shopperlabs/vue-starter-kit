@@ -91,5 +91,24 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($throttleKey);
         });
+
+        RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+
+        $this->throttleGuestAuthRoutes();
+    }
+
+    /**
+     * Throttle the guest registration and password reset endpoints, which
+     * Fortify leaves unthrottled by default.
+     */
+    private function throttleGuestAuthRoutes(): void
+    {
+        $this->app->booted(function (): void {
+            $routes = \Illuminate\Support\Facades\Route::getRoutes();
+
+            foreach (['register.store', 'password.email', 'password.update'] as $name) {
+                $routes->getByName($name)?->middleware('throttle:auth');
+            }
+        });
     }
 }
