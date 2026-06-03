@@ -32,11 +32,11 @@ async function pay(): Promise<void> {
 
     <div class="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
         <h1
-            class="font-heading text-2xl font-semibold text-gray-900 dark:text-white"
+            class="font-heading text-2xl font-semibold text-zinc-900 dark:text-white"
         >
             Complete your payment
         </h1>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+        <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
             Order <span class="font-mono">{{ order.number }}</span>
         </p>
 

@@ -5,6 +5,7 @@ import { ref, watch } from 'vue';
 import Container from '@/components/shop/container.vue';
 import ProductCard from '@/components/shop/product-card.vue';
 import { Input } from '@/components/ui/input';
+import { search as searchRoute } from '@/routes/shop';
 import type { Product } from '@/types/shop';
 
 type Paginated<T> = {
@@ -27,7 +28,7 @@ watch(search, (value) => {
     window.clearTimeout(debounceId);
     debounceId = window.setTimeout(() => {
         router.get(
-            '/search',
+            searchRoute.url(),
             { q: value },
             { preserveState: true, preserveScroll: true, replace: true },
         );

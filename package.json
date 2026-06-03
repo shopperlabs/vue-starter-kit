@@ -37,7 +37,7 @@
   "dependencies": {
     "@inertiajs/vite": "^3.0.0",
     "@inertiajs/vue3": "^3.0.0",
-    "@shopperlabs/shopper-types": "file:../../shopper/packages/types",
+    "@shopperlabs/shopper-types": "^2.9.0",
     "@stripe/stripe-js": "^4.10.0",
     "@vueuse/core": "^12.8.2",
     "class-variance-authority": "^0.7.1",
