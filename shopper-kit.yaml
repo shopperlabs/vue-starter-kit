@@ -1,6 +1,6 @@
 name: 'Shopper Vue Starter Kit'
 description: 'An Inertia + Vue 3 storefront with Tailwind CSS v4, Wayfinder routes, and Stripe checkout for Shopper.'
-version: 1.1.0
+version: 1.1.1
 author: shopperlabs
 url: 'https://github.com/shopperlabs/vue-starter-kit'
 
