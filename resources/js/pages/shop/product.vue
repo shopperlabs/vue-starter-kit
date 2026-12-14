@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button';
 import { useCart } from '@/composables/useCart';
 import { home } from '@/routes';
 import * as shop from '@/routes/shop';
-import type { Product, VariantOptions } from '@/types/shop';
+import type { Product, ProductVariant, VariantOptions } from '@/types/shop';
 
 const props = defineProps<{
-    product: Product;
+    product: Omit<Product, 'variants'> & {
+        variants?: Array<ProductVariant & { stock: number }>;
+    };
     variantOptions: VariantOptions | null;
 }>();
 
@@ -35,12 +37,20 @@ const hasVariants = computed<boolean>(() =>
 );
 
 const selectedVariantId = computed<number | null>(() => {
-    if (!props.variantOptions || !hasVariants.value) return null;
+    if (!props.variantOptions || !hasVariants.value) {
+        return null;
+    }
+
     const required = props.variantOptions.productOptions.length;
-    if (Object.keys(selectedOptions.value).length !== required) return null;
+
+    if (Object.keys(selectedOptions.value).length !== required) {
+        return null;
+    }
+
     const key = Object.values(selectedOptions.value)
         .sort((a, b) => a - b)
         .join('-');
+
     return props.variantOptions.variantIndex[key] ?? null;
 });
 
@@ -64,11 +74,14 @@ const outOfStock = computed<boolean>(() => {
                 !selectedVariant.value.allow_backorder
             );
         }
+
         return (props.product.variants ?? []).every(
             (variant) => variant.stock <= 0 && !variant.allow_backorder,
         );
     }
+
     const stock = (props.product as { stock?: number }).stock ?? 0;
+
     return stock <= 0 && !props.product.allow_backorder;
 });
 
@@ -83,7 +96,10 @@ function selectOption(optionId: number, valueId: number): void {
 }
 
 function addToCart(): void {
-    if (adding.value || outOfStock.value) return;
+    if (adding.value || outOfStock.value) {
+        return;
+    }
+
     adding.value = true;
     cart.add({
         product_id: props.product.id,
@@ -132,10 +148,7 @@ function addToCart(): void {
                     />
                 </div>
 
-                <div
-                    v-if="gallery.length"
-                    class="mt-4 grid grid-cols-4 gap-3"
-                >
+                <div v-if="gallery.length" class="mt-4 grid grid-cols-4 gap-3">
                     <button
                         v-for="url in gallery"
                         :key="url"

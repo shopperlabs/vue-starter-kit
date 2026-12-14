@@ -17,6 +17,7 @@ const items = computed<Item[]>(() => [
 
 function isActive(item: Item): boolean {
     const path = (page.url ?? '').split('?')[0];
+
     return path.startsWith(item.href);
 }
 </script>

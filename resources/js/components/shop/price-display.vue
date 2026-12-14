@@ -2,13 +2,13 @@
 import { computed } from 'vue';
 import { useShop } from '@/composables/useShop';
 import { formatMoney } from '@/lib/format';
-import type { ProductPrice } from '@/types/shop';
+import type { Price } from '@/types/shop';
 
 type Size = 'sm' | 'md' | 'lg';
 
 const props = withDefaults(
     defineProps<{
-        price: ProductPrice | null;
+        price: Price | null;
         size?: Size;
     }>(),
     { size: 'sm' },
@@ -24,15 +24,19 @@ const textSize = computed<string>(() => {
     }[props.size];
 });
 
+const amount = computed<number | null>(() => props.price?.amount ?? null);
+
 const percentage = computed<number | null>(() => {
     if (
+        amount.value === null ||
         !props.price?.compare_amount ||
-        props.price.compare_amount <= props.price.amount
+        props.price.compare_amount <= amount.value
     ) {
         return null;
     }
+
     return Math.round(
-        ((props.price.compare_amount - props.price.amount) /
+        ((props.price.compare_amount - amount.value) /
             props.price.compare_amount) *
             100,
     );
@@ -41,10 +45,10 @@ const percentage = computed<number | null>(() => {
 
 <template>
     <div :class="textSize">
-        <template v-if="price">
+        <template v-if="amount !== null">
             <p class="flex items-center gap-2">
                 <span class="font-semibold text-zinc-900 dark:text-white">{{
-                    formatMoney(price.amount, currency)
+                    formatMoney(amount, currency)
                 }}</span>
                 <span v-if="taxLabel" class="text-xs text-zinc-500">{{
                     taxLabel
@@ -57,7 +61,7 @@ const percentage = computed<number | null>(() => {
             >
                 <span class="sr-only">Original:</span>
                 <span class="text-zinc-400 line-through">{{
-                    formatMoney(price.compare_amount ?? 0, currency)
+                    formatMoney(price?.compare_amount ?? 0, currency)
                 }}</span>
                 <span
                     class="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700"

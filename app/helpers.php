@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Actions\ZoneSessionManager;
+use App\DTO\CountryByZoneData;
 use App\Models\Channel;
+use Shopper\Cart\CartManager;
 use Shopper\Cart\CartSessionManager;
 use Shopper\Cart\Models\Cart;
 use Shopper\Core\Models\TaxZone;
@@ -14,8 +16,9 @@ if (! function_exists('cartSession')) {
         $session = resolve(CartSessionManager::class);
         $cart = $session->current();
 
-        if (! $cart) {
+        if (! $cart instanceof Cart) {
             $zone = ZoneSessionManager::getSession();
+            /** @var ?Channel $defaultChannel */
             $defaultChannel = Channel::query()->scopes('default')->first();
 
             $cart = $session->create([
@@ -43,7 +46,7 @@ if (! function_exists('current_tax_label')) {
         return once(function (): string {
             $zone = ZoneSessionManager::getSession();
 
-            if (! $zone instanceof App\DTO\CountryByZoneData) {
+            if (! $zone instanceof CountryByZoneData) {
                 return '';
             }
 
@@ -54,5 +57,27 @@ if (! function_exists('current_tax_label')) {
 
             return $taxZone?->is_tax_inclusive ? __('TTC') : __('HT');
         });
+    }
+}
+
+if (! function_exists('cart_context')) {
+    /**
+     * The cart totals as the storefront reads them.
+     *
+     * @return array<string, mixed>
+     */
+    function cart_context(Cart $cart): array
+    {
+        $context = resolve(CartManager::class)->totals($cart);
+
+        return [
+            'subtotal' => $context->subtotal,
+            'discountTotal' => $context->discountTotal,
+            'taxTotal' => $context->taxTotal,
+            'shippingTotal' => $context->shippingTotal,
+            'total' => $context->total,
+            'taxInclusive' => $context->taxInclusive,
+            'lineSubtotals' => $context->lineSubtotals,
+        ];
     }
 }

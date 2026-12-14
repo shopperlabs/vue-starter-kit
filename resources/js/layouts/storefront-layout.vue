@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Toaster } from '@/components/ui/sonner';
 import StoreFooter from '@/layouts/storefront/store-footer.vue';
 import StoreHeader from '@/layouts/storefront/store-header.vue';
 </script>
@@ -14,5 +15,7 @@ import StoreHeader from '@/layouts/storefront/store-header.vue';
         </main>
 
         <StoreFooter />
+
+        <Toaster />
     </div>
 </template>

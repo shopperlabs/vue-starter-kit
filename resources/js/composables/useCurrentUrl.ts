@@ -65,11 +65,11 @@ export function useCurrentUrl(): UseCurrentUrlReturn {
     return isCurrentUrl(urlToCheck, currentUrl, true);
   }
 
-  function whenCurrentUrl<TValue>(
+  function whenCurrentUrl<TIfTrue, TIfFalse = null>(
     urlToCheck: NonNullable<InertiaLinkProps['href']>,
-    ifTrue: TValue,
-    ifFalse: TValue | null = null,
-  ) {
+    ifTrue: TIfTrue,
+    ifFalse: TIfFalse = null as TIfFalse,
+  ): TIfTrue | TIfFalse {
     return isCurrentUrl(urlToCheck) ? ifTrue : ifFalse;
   }
 

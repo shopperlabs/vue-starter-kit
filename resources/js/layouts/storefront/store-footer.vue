@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import BrandIcon from '@/components/shop/brand-icon.vue';
+import BrandLogo from '@/components/shop/brand-logo.vue';
 import BrandShopper from '@/components/shop/brand-shopper.vue';
 import BrandVue from '@/components/shop/brand-vue.vue';
 import Container from '@/components/shop/container.vue';
@@ -33,9 +33,7 @@ const footerCategories = computed<NavCategory[]>(
                 <div>
                     <div class="max-w-sm">
                         <Link :href="home.url()">
-                            <BrandIcon
-                                class="h-10 w-auto fill-current text-black dark:text-white"
-                            />
+                            <BrandLogo />
                         </Link>
                         <p
                             class="mt-8 text-sm leading-6 text-zinc-600 dark:text-zinc-400"

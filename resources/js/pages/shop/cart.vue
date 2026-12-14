@@ -1,23 +1,44 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Minus, Plus, ShoppingBag } from 'lucide-vue-next';
+import { computed } from 'vue';
 import Container from '@/components/shop/container.vue';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useCart } from '@/composables/useCart';
 import { useShop } from '@/composables/useShop';
 import { formatMoney } from '@/lib/format';
 import * as shop from '@/routes/shop';
+import * as coupon from '@/routes/shop/cart/coupon';
 import * as checkout from '@/routes/shop/checkout';
 import type { Cart, CartContext, Product } from '@/types/shop';
 
-defineProps<{
+const props = defineProps<{
     cart: Cart | null;
     cartContext: CartContext | null;
 }>();
 
 const page = usePage();
-const { currency, taxLabel } = useShop();
+const { taxLabel } = useShop();
 const cartActions = useCart();
+
+const couponForm = useForm({ coupon_code: '' });
+const codes = computed(() =>
+    (props.cart?.promotions ?? []).filter(
+        (promotion) => promotion.source === 'code' && promotion.code,
+    ),
+);
+
+function applyCoupon(): void {
+    couponForm.post(coupon.apply.url(), {
+        preserveScroll: true,
+        onSuccess: () => couponForm.reset(),
+    });
+}
+
+function removeCoupon(code: string): void {
+    router.delete(coupon.remove.url({ code }), { preserveScroll: true });
+}
 
 function productSlug(
     purchasable: Cart['lines'][number]['purchasable'],
@@ -25,12 +46,14 @@ function productSlug(
     if ('slug' in purchasable && purchasable.slug) {
         return purchasable.slug;
     }
+
     if (
         'product' in purchasable &&
         (purchasable as { product?: Product }).product?.slug
     ) {
         return (purchasable as { product: Product }).product.slug;
     }
+
     return null;
 }
 
@@ -50,6 +73,14 @@ function confirmClear(): void {
         >
             Shopping Cart
         </h1>
+
+        <p
+            v-if="page.props.errors.order"
+            role="alert"
+            class="mt-6 text-sm text-red-600"
+        >
+            {{ page.props.errors.order }}
+        </p>
 
         <div
             v-if="!cart || !cart.lines.length"
@@ -74,6 +105,12 @@ function confirmClear(): void {
 
         <div v-else class="mt-8 lg:grid lg:grid-cols-12 lg:gap-x-12">
             <div class="lg:col-span-7">
+                <p
+                    v-if="page.props.errors.cart"
+                    class="mb-4 text-sm text-red-600"
+                >
+                    {{ page.props.errors.cart }}
+                </p>
                 <ul
                     role="list"
                     class="divide-y divide-zinc-200 dark:divide-zinc-700"
@@ -131,7 +168,7 @@ function confirmClear(): void {
                                         {{
                                             formatMoney(
                                                 line.unit_price_amount,
-                                                currency,
+                                                cart.currency_code,
                                             )
                                         }}
                                     </p>
@@ -143,7 +180,7 @@ function confirmClear(): void {
                                         formatMoney(
                                             line.unit_price_amount *
                                                 line.quantity,
-                                            currency,
+                                            cart.currency_code,
                                         )
                                     }}
                                 </p>
@@ -240,7 +277,7 @@ function confirmClear(): void {
                                 {{
                                     formatMoney(
                                         cartContext?.taxTotal ?? 0,
-                                        currency,
+                                        cart.currency_code,
                                     )
                                 }}
                             </dd>
@@ -262,7 +299,7 @@ function confirmClear(): void {
                                 −{{
                                     formatMoney(
                                         cartContext.discountTotal,
-                                        currency,
+                                        cart.currency_code,
                                     )
                                 }}
                             </dd>
@@ -280,12 +317,57 @@ function confirmClear(): void {
                                 {{
                                     formatMoney(
                                         cartContext?.subtotal ?? 0,
-                                        currency,
+                                        cart.currency_code,
                                     )
                                 }}
                             </dd>
                         </div>
                     </dl>
+
+                    <form
+                        class="mt-6 flex items-start gap-2"
+                        @submit.prevent="applyCoupon"
+                    >
+                        <div class="flex-1">
+                            <Input
+                                v-model="couponForm.coupon_code"
+                                aria-label="Promotion code"
+                                placeholder="Promotion code"
+                            />
+                            <p
+                                v-if="couponForm.errors.coupon_code"
+                                class="mt-1 text-xs text-red-600"
+                            >
+                                {{ couponForm.errors.coupon_code }}
+                            </p>
+                        </div>
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            :disabled="couponForm.processing"
+                        >
+                            Apply
+                        </Button>
+                    </form>
+
+                    <div
+                        v-for="promotion in codes"
+                        :key="promotion.code!"
+                        class="mt-3 flex items-center justify-between text-sm"
+                    >
+                        <span
+                            class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
+                        >
+                            {{ promotion.code }}
+                        </span>
+                        <button
+                            type="button"
+                            class="text-zinc-500 underline hover:text-zinc-900 dark:hover:text-white"
+                            @click="removeCoupon(promotion.code!)"
+                        >
+                            Remove
+                        </button>
+                    </div>
 
                     <div class="mt-6">
                         <Link :href="checkout.index.url()" class="block">

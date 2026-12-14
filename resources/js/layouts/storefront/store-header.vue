@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { Menu, Search, ShoppingBag, User, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AnnouncementBar from '@/components/shop/announcement-bar.vue';
-import BrandIcon from '@/components/shop/brand-icon.vue';
+import BrandLogo from '@/components/shop/brand-logo.vue';
 import Container from '@/components/shop/container.vue';
 import { useShop } from '@/composables/useShop';
 import { dashboard, home, login, logout, register } from '@/routes';
@@ -21,8 +21,10 @@ const navCategories = computed<NavCategory[]>(
 );
 
 function isActive(path: string): boolean {
-    if (path === '/')
+    if (path === '/') {
         return currentUrl.value === '/' || currentUrl.value === '';
+    }
+
     return currentUrl.value.startsWith(path);
 }
 
@@ -56,9 +58,7 @@ function isCategoryActive(slug: string): boolean {
                 </button>
 
                 <Link :href="home.url()" class="flex items-center gap-2">
-                    <BrandIcon
-                        class="size-8 fill-current text-black dark:text-white"
-                    />
+                    <BrandLogo />
                 </Link>
 
                 <nav

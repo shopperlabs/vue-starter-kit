@@ -8,6 +8,7 @@ import {
     Truck,
 } from 'lucide-vue-next';
 import { ref } from 'vue';
+import AddressController from '@/actions/App/Http/Controllers/Account/AddressController';
 import Card from '@/components/shop/card.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -26,8 +27,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import AddressController from '@/actions/App/Http/Controllers/Account/AddressController';
-import { AddressType, type Address } from '@/types/shop';
+import { AddressType } from '@/types/shop';
+import type { Address } from '@/types/shop';
 
 type CountryOption = { id: number; name: string; cca2: string };
 
@@ -44,7 +45,7 @@ type AddressForm = {
     type: AddressType;
 };
 
-const props = defineProps<{
+defineProps<{
     addresses: Address[];
     countries: CountryOption[];
 }>();
@@ -107,7 +108,10 @@ function submit(): void {
 }
 
 function destroy(address: Address): void {
-    if (!window.confirm('Do you really want to delete this address?')) return;
+    if (!window.confirm('Do you really want to delete this address?')) {
+        return;
+    }
+
     router.delete(AddressController.destroy.url(address.id), {
         preserveScroll: true,
     });
@@ -230,7 +234,8 @@ function setDefaultBilling(address: Address): void {
                     </Button>
                     <DropdownMenu
                         v-if="
-                            !address.shipping_default || !address.billing_default
+                            !address.shipping_default ||
+                            !address.billing_default
                         "
                     >
                         <DropdownMenuTrigger as-child>
@@ -253,10 +258,7 @@ function setDefaultBilling(address: Address): void {
                                 v-if="!address.billing_default"
                                 @click="setDefaultBilling(address)"
                             >
-                                <CreditCard
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
+                                <CreditCard class="size-4" aria-hidden="true" />
                                 Set as default billing
                             </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -380,10 +382,7 @@ function setDefaultBilling(address: Address): void {
                     </div>
                     <div class="space-y-2 sm:col-span-2">
                         <Label for="phone_number">Phone number</Label>
-                        <Input
-                            id="phone_number"
-                            v-model="form.phone_number"
-                        />
+                        <Input id="phone_number" v-model="form.phone_number" />
                     </div>
                     <fieldset class="space-y-2 sm:col-span-2">
                         <legend

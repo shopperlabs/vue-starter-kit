@@ -11,17 +11,21 @@ const thumbnail = computed<string | null>(
     () => props.product.thumbnail ?? props.product.images?.[0]?.url ?? null,
 );
 
-const price = computed(() => props.product.prices[0]);
+const price = computed(() => props.product.prices?.[0]);
+
+const amount = computed<number | null>(() => price.value?.amount ?? null);
 
 const percentage = computed<number | null>(() => {
     if (
+        amount.value === null ||
         !price.value?.compare_amount ||
-        price.value.compare_amount <= price.value.amount
+        price.value.compare_amount <= amount.value
     ) {
         return null;
     }
+
     return Math.round(
-        ((price.value.compare_amount - price.value.amount) /
+        ((price.value.compare_amount - amount.value) /
             price.value.compare_amount) *
             100,
     );
