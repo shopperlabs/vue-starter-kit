@@ -1,7 +1,5 @@
-/// <reference path="./generated.d.ts" />
-
 import type {
-  Address,
+  Address as BaseAddress,
   Cart as BaseCart,
   CartLine as BaseCartLine,
   Category as BaseCategory,
@@ -15,47 +13,51 @@ import type {
 } from '@shopperlabs/shopper-types';
 
 export { isNoDivisionCurrency } from '@/lib/format';
-export { AddressType } from '@shopperlabs/shopper-types';
+export {
+  AddressType,
+  OrderStatus,
+  PaymentStatus,
+  ShippingStatus,
+} from '@shopperlabs/shopper-types';
 
 export type {
-  Address,
   Brand,
   Channel,
   Country,
   Media,
-  OrderStatus,
-  PaymentStatus,
   Price,
-  ShippingStatus,
 } from '@shopperlabs/shopper-types';
 
-type AddressData = App.DTO.AddressData;
 type CountryByZoneData = App.DTO.CountryByZoneData;
 
-type WithStorefrontMedia = {
+type StorefrontModel<T> = Omit<T, 'id' | 'thumbnail' | 'images'> & {
+  id: number;
   thumbnail?: string | null;
   images?: Media[];
 };
 
-export type Category = BaseCategory &
-  WithStorefrontMedia & {
-    products_count?: number;
-  };
+export type Address = Omit<BaseAddress, 'id' | 'first_name' | 'country_id'> & {
+  id: number;
+  first_name: string;
+  country_id: number | null;
+};
+
+export type Category = StorefrontModel<BaseCategory> & {
+  products_count?: number;
+};
 
 export type NavCategory = Pick<BaseCategory, 'id' | 'name' | 'slug'>;
 
-export type Collection = BaseCollection &
-  WithStorefrontMedia & {
-    products_count?: number;
-  };
+export type Collection = StorefrontModel<BaseCollection> & {
+  products_count?: number;
+};
 
-export type ProductVariant = BaseProductVariant & WithStorefrontMedia;
+export type ProductVariant = StorefrontModel<BaseProductVariant>;
 
-export type Product = BaseProduct &
-  WithStorefrontMedia & {
-    variants?: ProductVariant[];
-    related_products?: Product[];
-  };
+export type Product = Omit<StorefrontModel<BaseProduct>, 'variants'> & {
+  variants?: ProductVariant[];
+  related_products?: Product[];
+};
 
 export type VariantOptions = {
   productOptions: Array<{
@@ -74,7 +76,8 @@ export type VariantOptions = {
   hasStructuredAttributes: boolean;
 };
 
-export type CartLine = BaseCartLine & {
+export type CartLine = Omit<BaseCartLine, 'id' | 'purchasable'> & {
+  id: number;
   purchasable: Product | ProductVariant;
 };
 
@@ -82,12 +85,13 @@ export type CartContext = {
   subtotal: number;
   discountTotal: number;
   taxTotal: number;
+  shippingTotal: number;
   total: number;
   taxInclusive: boolean;
   lineSubtotals: Record<number, number>;
 };
 
-export type Cart = BaseCart & {
+export type Cart = Omit<BaseCart, 'lines'> & {
   lines: CartLine[];
 };
 
@@ -100,14 +104,13 @@ export type Order = Omit<
   'shippingAddress' | 'billingAddress' | 'items'
 > & {
   items: OrderItem[];
-  shipping_address: Address | null;
-  billing_address: Address | null;
+  shipping_address: BaseAddress | null;
+  billing_address: BaseAddress | null;
 };
 
 export type DeliveryOption = {
-  service_code: string | number;
-  service_name: string;
-  carrier_code: string;
+  id: string;
+  name: string;
   carrier_name: string | null;
   carrier_logo: string | null;
   description: string | null;
@@ -139,4 +142,4 @@ export type StripePayment = {
   publishable_key: string;
 };
 
-export type { AddressData, CountryByZoneData };
+export type { CountryByZoneData };

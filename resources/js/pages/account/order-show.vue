@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import Card from '@/components/shop/card.vue';
 import OrderStatusBadge from '@/components/account/order-status-badge.vue';
+import Card from '@/components/shop/card.vue';
 import { formatMoney } from '@/lib/format';
 import { dashboard } from '@/routes';
 import { orders as accountOrders } from '@/routes/account';
 import * as shop from '@/routes/shop';
+import { OrderStatus } from '@/types/shop';
+import type { PaymentStatus, ShippingStatus } from '@/types/shop';
 
-type OrderShipping = {
-    price?: number | null;
-    carrier?: { name?: string | null } | null;
+type OrderCarrier = {
+    name: string;
 };
 
 type OrderItem = {
@@ -41,20 +42,21 @@ type Order = {
     id: number;
     number: string;
     created_at: string;
-    status: string;
-    payment_status: string;
-    shipping_status: string;
+    status: OrderStatus;
+    payment_status: PaymentStatus;
+    shipping_status: ShippingStatus;
     price_amount: number;
     tax_amount: number | null;
     currency_code: string;
+    shipping_amount: number | null;
     items: OrderItem[];
     shipping_address: Address | null;
-    shipping_option?: OrderShipping | null;
+    shipping_carrier?: OrderCarrier | null;
 };
 
 const props = defineProps<{ order: Order }>();
 
-const shippingPrice = props.order.shipping_option?.price ?? 0;
+const shippingPrice = props.order.shipping_amount ?? 0;
 const itemsTotal =
     props.order.price_amount - (props.order.tax_amount ?? 0) - shippingPrice;
 
@@ -67,6 +69,7 @@ function formatDate(value: string): string {
         month: 'short',
         day: '2-digit',
         year: 'numeric',
+        timeZone: 'UTC',
     });
 }
 </script>
@@ -104,7 +107,7 @@ function formatDate(value: string): string {
     </div>
 
     <div class="mt-6 flex flex-wrap gap-2">
-        <template v-if="order.status === 'cancelled'">
+        <template v-if="order.status === OrderStatus.CANCELLED">
             <OrderStatusBadge :status="order.status" type="order" />
         </template>
         <template v-else>
@@ -169,11 +172,9 @@ function formatDate(value: string): string {
                         <dt class="text-zinc-500">
                             Delivery
                             <span
-                                v-if="order.shipping_option?.carrier?.name"
+                                v-if="order.shipping_carrier"
                                 class="text-zinc-400"
-                                >({{
-                                    order.shipping_option.carrier.name
-                                }})</span
+                                >({{ order.shipping_carrier.name }})</span
                             >
                         </dt>
                         <dd class="text-zinc-900 dark:text-white">

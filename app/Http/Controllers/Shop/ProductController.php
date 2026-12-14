@@ -18,9 +18,8 @@ final class ProductController extends Controller
     public function index(Request $request): Response
     {
         $query = Product::query()
-            ->scopes('publish')
-            ->with(['media', 'brand'])
-            ->withCurrentPrices();
+            ->scopes(['publish', 'withCurrentPrices'])
+            ->with(['media', 'brand']);
 
         $search = (string) $request->string('search', '');
 

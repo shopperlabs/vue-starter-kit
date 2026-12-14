@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Search } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import Container from '@/components/shop/container.vue';
+import Pagination from '@/components/shop/pagination.vue';
 import ProductCard from '@/components/shop/product-card.vue';
 import {
     Select,
@@ -119,25 +120,7 @@ watch(sort, (value) => {
                 />
             </div>
 
-            <nav
-                v-if="products.last_page > 1"
-                class="mt-8 flex justify-center gap-1"
-                aria-label="Pagination"
-            >
-                <Link
-                    v-for="link in products.links"
-                    :key="link.label"
-                    :href="link.url ?? '#'"
-                    :class="[
-                        'inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-sm transition',
-                        link.active
-                            ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
-                            : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800',
-                        link.url === null && 'pointer-events-none opacity-40',
-                    ]"
-                    v-html="link.label"
-                />
-            </nav>
+            <Pagination v-if="products.last_page > 1" :links="products.links" />
         </template>
     </Container>
 </template>

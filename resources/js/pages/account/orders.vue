@@ -3,11 +3,14 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ShoppingBag } from 'lucide-vue-next';
 import { computed } from 'vue';
 import OrderStatusBadge from '@/components/account/order-status-badge.vue';
+import Pagination from '@/components/shop/pagination.vue';
 import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/lib/format';
 import { orders as accountOrders } from '@/routes/account';
 import { show as ordersShow } from '@/routes/account/orders';
 import * as shop from '@/routes/shop';
+import { OrderStatus, ShippingStatus } from '@/types/shop';
+import type { PaymentStatus } from '@/types/shop';
 
 type OrderItem = {
     id: number;
@@ -37,9 +40,9 @@ type Order = {
     updated_at: string;
     price_amount: number;
     currency_code: string;
-    status: string;
-    payment_status: string;
-    shipping_status: string;
+    status: OrderStatus;
+    payment_status: PaymentStatus;
+    shipping_status: ShippingStatus;
     shipping_address: Address | null;
     items: OrderItem[];
 };
@@ -75,12 +78,18 @@ function changeTab(value: string): void {
 
 function formatDate(value: string, format: 'short' | 'long' = 'long'): string {
     const date = new Date(value);
+
     return format === 'short'
-        ? date.toLocaleDateString('en-US', { month: 'short', day: '2-digit' })
+        ? date.toLocaleDateString('en-US', {
+              month: 'short',
+              day: '2-digit',
+              timeZone: 'UTC',
+          })
         : date.toLocaleDateString('en-US', {
               month: 'short',
               day: '2-digit',
               year: 'numeric',
+              timeZone: 'UTC',
           });
 }
 
@@ -90,19 +99,33 @@ function itemThumbnail(item: OrderItem): string | null {
 
 function shippingLabel(order: Order): string {
     const date = formatDate(order.updated_at, 'short');
-    if (order.shipping_status === 'delivered') return `Delivered ${date}`;
+
+    if (order.shipping_status === ShippingStatus.DELIVERED) {
+        return `Delivered ${date}`;
+    }
+
     if (
-        order.shipping_status === 'shipped' ||
-        order.shipping_status === 'partially_shipped'
-    )
+        order.shipping_status === ShippingStatus.SHIPPED ||
+        order.shipping_status === ShippingStatus.PARTIALLY_SHIPPED
+    ) {
         return `Shipped ${date}`;
+    }
+
     if (
-        order.shipping_status === 'returned' ||
-        order.shipping_status === 'partially_returned'
-    )
+        order.shipping_status === ShippingStatus.RETURNED ||
+        order.shipping_status === ShippingStatus.PARTIALLY_RETURNED
+    ) {
         return 'Returned';
-    if (order.status === 'cancelled') return 'Cancelled';
-    if (order.status === 'completed') return `Completed ${date}`;
+    }
+
+    if (order.status === OrderStatus.CANCELLED) {
+        return 'Cancelled';
+    }
+
+    if (order.status === OrderStatus.COMPLETED) {
+        return `Completed ${date}`;
+    }
+
     return 'Processing';
 }
 </script>
@@ -249,7 +272,7 @@ function shippingLabel(order: Order): string {
                         >
                             {{ shippingLabel(order) }}
                         </h3>
-                        <template v-if="order.status === 'cancelled'">
+                        <template v-if="order.status === OrderStatus.CANCELLED">
                             <OrderStatusBadge
                                 :status="order.status"
                                 type="order"
@@ -334,24 +357,6 @@ function shippingLabel(order: Order): string {
             </div>
         </div>
 
-        <nav
-            v-if="orders.last_page > 1"
-            class="mt-8 flex justify-center gap-1"
-            aria-label="Pagination"
-        >
-            <Link
-                v-for="link in orders.links"
-                :key="link.label"
-                :href="link.url ?? '#'"
-                :class="[
-                    'inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-sm transition',
-                    link.active
-                        ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
-                        : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800',
-                    link.url === null && 'pointer-events-none opacity-40',
-                ]"
-                v-html="link.label"
-            />
-        </nav>
+        <Pagination v-if="orders.last_page > 1" :links="orders.links" />
     </template>
 </template>

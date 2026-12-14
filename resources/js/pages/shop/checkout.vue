@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { Check, ChevronRight, Lock, ShoppingBag } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import Card from '@/components/shop/card.vue';
@@ -8,16 +8,17 @@ import StripePaymentForm from '@/components/shop/stripe-payment-form.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { useShop } from '@/composables/useShop';
 import { formatMoney } from '@/lib/format';
 import * as checkout from '@/routes/shop/checkout';
-import type {
-    Address,
-    Cart,
-    CartContext,
-    DeliveryOption,
-    PaymentMethod,
-} from '@/types/shop';
+import type { Address, Cart, CartContext, DeliveryOption } from '@/types/shop';
 
 type ShippingAddressForm = {
     first_name: string;
@@ -28,6 +29,7 @@ type ShippingAddressForm = {
     city: string;
     state: string;
     phone_number: string;
+    country_id: number | null;
 };
 
 const props = defineProps<{
@@ -36,7 +38,8 @@ const props = defineProps<{
     savedAddresses: Address[];
     shippingAddress: ShippingAddressForm | null;
     deliveryOptions: DeliveryOption[];
-    selectedDeliveryOption: string | number | null;
+    deliveryWarnings: string[];
+    selectedDeliveryOption: string | null;
     paymentOptions: Array<{
         id: number;
         title: string;
@@ -52,17 +55,38 @@ const props = defineProps<{
     } | null;
 }>();
 
-const { currency, taxLabel, zone } = useShop();
+const { taxLabel, zone } = useShop();
+const currency = computed<string>(() => props.cart.currency_code);
+const page = usePage();
+
+const checkoutErrors = computed<string[]>(() =>
+    [
+        page.props.errors.payment_method_id,
+        page.props.errors.payment,
+        page.props.errors.order,
+    ].filter(Boolean),
+);
 
 const step = computed<1 | 2 | 3>(() => props.step);
 
 const maxStep = computed<1 | 2 | 3>(() => {
-    if (props.selectedDeliveryOption !== null) return 3;
-    if (props.shippingAddress) return 2;
-    return 1;
+    if (props.shippingAddress?.country_id == null) {
+        return 1;
+    }
+
+    if (props.selectedDeliveryOption !== null) {
+        return 3;
+    }
+
+    return 2;
 });
 
 const selectedAddressId = ref<number | null>(null);
+
+const zoneCountries = computed(() => props.cart.zone?.countries ?? []);
+const sessionCountry = zoneCountries.value.find(
+    (country) => country.cca2 === zone.value?.country_code,
+);
 
 const addressForm = useForm<ShippingAddressForm>({
     first_name: props.shippingAddress?.first_name ?? '',
@@ -73,10 +97,31 @@ const addressForm = useForm<ShippingAddressForm>({
     city: props.shippingAddress?.city ?? '',
     state: props.shippingAddress?.state ?? '',
     phone_number: props.shippingAddress?.phone_number ?? '',
+    country_id:
+        props.shippingAddress?.country_id ??
+        (sessionCountry ? Number(sessionCountry.id) : null),
 });
 
-const shippingForm = useForm<{ service_code: string }>({
-    service_code: props.selectedDeliveryOption ?? '',
+const selectedCountry = computed(() =>
+    zoneCountries.value.find(
+        (country) => Number(country.id) === addressForm.country_id,
+    ),
+);
+const addressErrors = computed<
+    Partial<Record<keyof ShippingAddressForm, string>>
+>(() => ({
+    ...addressForm.errors,
+    country_id: addressForm.errors.country_id ?? page.props.errors.country_id,
+}));
+
+function fieldErrorProps(field: keyof ShippingAddressForm) {
+    return addressErrors.value[field]
+        ? { 'aria-invalid': true, 'aria-describedby': `${field}-error` }
+        : {};
+}
+
+const shippingForm = useForm<{ shipping_option_id: string }>({
+    shipping_option_id: props.selectedDeliveryOption ?? '',
 });
 
 const paymentForm = useForm<{ payment_method_id: number | null }>({
@@ -86,7 +131,7 @@ const paymentForm = useForm<{ payment_method_id: number | null }>({
 const selectedDelivery = computed<DeliveryOption | null>(
     () =>
         props.deliveryOptions.find(
-            (o) => o.service_code === props.selectedDeliveryOption,
+            (o) => o.id === props.selectedDeliveryOption,
         ) ?? null,
 );
 
@@ -106,7 +151,9 @@ const stripeMounted = ref<boolean>(false);
 watch(
     () => isStripeSelected.value && Boolean(props.stripeData),
     (active) => {
-        if (active) stripeMounted.value = true;
+        if (active) {
+            stripeMounted.value = true;
+        }
     },
     { immediate: true },
 );
@@ -114,9 +161,15 @@ watch(
 watch(
     () => paymentForm.payment_method_id,
     (id) => {
-        if (!id) return;
+        if (!id) {
+            return;
+        }
+
         const method = props.paymentOptions.find((m) => m.id === id) ?? null;
-        if (!method) return;
+
+        if (!method) {
+            return;
+        }
 
         if (method.driver === 'stripe' && !props.stripeData) {
             preparingStripe.value = true;
@@ -132,11 +185,7 @@ watch(
     },
 );
 
-const total = computed<number>(() => {
-    const sub = props.cartContext?.total ?? 0;
-    const delivery = selectedDelivery.value?.amount ?? 0;
-    return sub + delivery;
-});
+const total = computed<number>(() => props.cartContext?.total ?? 0);
 
 function selectAddress(address: Address): void {
     selectedAddressId.value = address.id;
@@ -148,6 +197,7 @@ function selectAddress(address: Address): void {
     addressForm.city = address.city;
     addressForm.state = address.state ?? '';
     addressForm.phone_number = address.phone_number ?? '';
+    addressForm.country_id = address.country_id;
 }
 
 function clearAddress(): void {
@@ -156,8 +206,14 @@ function clearAddress(): void {
 }
 
 function goToStep(target: 1 | 2 | 3): void {
-    if (target === step.value) return;
-    if (target > maxStep.value) return;
+    if (target === step.value) {
+        return;
+    }
+
+    if (target > maxStep.value) {
+        return;
+    }
+
     router.get(
         checkout.index.url(),
         { step: target },
@@ -325,26 +381,30 @@ const steps = [
                                 <Label for="first_name">First name</Label>
                                 <Input
                                     id="first_name"
+                                    v-bind="fieldErrorProps('first_name')"
                                     v-model="addressForm.first_name"
                                 />
                                 <p
-                                    v-if="addressForm.errors.first_name"
+                                    v-if="addressErrors.first_name"
+                                    id="first_name-error"
                                     class="text-xs text-red-600"
                                 >
-                                    {{ addressForm.errors.first_name }}
+                                    {{ addressErrors.first_name }}
                                 </p>
                             </div>
                             <div class="space-y-2">
                                 <Label for="last_name">Last name</Label>
                                 <Input
                                     id="last_name"
+                                    v-bind="fieldErrorProps('last_name')"
                                     v-model="addressForm.last_name"
                                 />
                                 <p
-                                    v-if="addressForm.errors.last_name"
+                                    v-if="addressErrors.last_name"
+                                    id="last_name-error"
                                     class="text-xs text-red-600"
                                 >
-                                    {{ addressForm.errors.last_name }}
+                                    {{ addressErrors.last_name }}
                                 </p>
                             </div>
                         </div>
@@ -353,13 +413,15 @@ const steps = [
                             <Label for="street_address">Address</Label>
                             <Input
                                 id="street_address"
+                                v-bind="fieldErrorProps('street_address')"
                                 v-model="addressForm.street_address"
                             />
                             <p
-                                v-if="addressForm.errors.street_address"
+                                v-if="addressErrors.street_address"
+                                id="street_address-error"
                                 class="text-xs text-red-600"
                             >
-                                {{ addressForm.errors.street_address }}
+                                {{ addressErrors.street_address }}
                             </p>
                         </div>
 
@@ -369,51 +431,107 @@ const steps = [
                             >
                             <Input
                                 id="street_address_plus"
+                                v-bind="fieldErrorProps('street_address_plus')"
                                 v-model="addressForm.street_address_plus"
                             />
+                            <p
+                                v-if="addressErrors.street_address_plus"
+                                id="street_address_plus-error"
+                                class="text-xs text-red-600"
+                            >
+                                {{ addressErrors.street_address_plus }}
+                            </p>
                         </div>
 
                         <div class="grid grid-cols-2 gap-4">
                             <div class="space-y-2">
                                 <Label for="city">City</Label>
-                                <Input id="city" v-model="addressForm.city" />
+                                <Input
+                                    id="city"
+                                    v-bind="fieldErrorProps('city')"
+                                    v-model="addressForm.city"
+                                />
                                 <p
-                                    v-if="addressForm.errors.city"
+                                    v-if="addressErrors.city"
+                                    id="city-error"
                                     class="text-xs text-red-600"
                                 >
-                                    {{ addressForm.errors.city }}
+                                    {{ addressErrors.city }}
                                 </p>
                             </div>
                             <div class="space-y-2">
                                 <Label for="postal_code">Postal code</Label>
                                 <Input
                                     id="postal_code"
+                                    v-bind="fieldErrorProps('postal_code')"
                                     v-model="addressForm.postal_code"
                                 />
                                 <p
-                                    v-if="addressForm.errors.postal_code"
+                                    v-if="addressErrors.postal_code"
+                                    id="postal_code-error"
                                     class="text-xs text-red-600"
                                 >
-                                    {{ addressForm.errors.postal_code }}
+                                    {{ addressErrors.postal_code }}
                                 </p>
                             </div>
                             <div class="space-y-2">
                                 <Label for="state">State / Province</Label>
-                                <Input id="state" v-model="addressForm.state" />
+                                <Input
+                                    id="state"
+                                    v-bind="fieldErrorProps('state')"
+                                    v-model="addressForm.state"
+                                />
                                 <p
-                                    v-if="addressForm.errors.state"
+                                    v-if="addressErrors.state"
+                                    id="state-error"
                                     class="text-xs text-red-600"
                                 >
-                                    {{ addressForm.errors.state }}
+                                    {{ addressErrors.state }}
                                 </p>
                             </div>
                             <div class="space-y-2">
-                                <Label for="country">Country</Label>
-                                <Input
-                                    id="country"
-                                    :value="zone?.country_name ?? ''"
-                                    readonly
-                                />
+                                <Label for="country_id">Country</Label>
+                                <Select
+                                    :model-value="
+                                        addressForm.country_id?.toString() ?? ''
+                                    "
+                                    @update:model-value="
+                                        (v) =>
+                                            (addressForm.country_id = v
+                                                ? Number(v)
+                                                : null)
+                                    "
+                                >
+                                    <SelectTrigger
+                                        id="country_id"
+                                        v-bind="fieldErrorProps('country_id')"
+                                        class="w-full"
+                                    >
+                                        <SelectValue
+                                            placeholder="Select a country"
+                                        >
+                                            <template v-if="selectedCountry">
+                                                {{ selectedCountry.name }}
+                                            </template>
+                                        </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem
+                                            v-for="country in zoneCountries"
+                                            :key="country.id"
+                                            :value="country.id.toString()"
+                                        >
+                                            {{ country.name }}
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <p
+                                    v-if="addressErrors.country_id"
+                                    id="country_id-error"
+                                    class="text-xs text-red-600"
+                                >
+                                    {{ addressErrors.country_id }}
+                                </p>
                             </div>
                         </div>
 
@@ -421,9 +539,17 @@ const steps = [
                             <Label for="phone_number">Phone (optional)</Label>
                             <Input
                                 id="phone_number"
+                                v-bind="fieldErrorProps('phone_number')"
                                 v-model="addressForm.phone_number"
                                 type="tel"
                             />
+                            <p
+                                v-if="addressErrors.phone_number"
+                                id="phone_number-error"
+                                class="text-xs text-red-600"
+                            >
+                                {{ addressErrors.phone_number }}
+                            </p>
                         </div>
 
                         <div class="flex">
@@ -470,29 +596,36 @@ const steps = [
                             Delivery Method
                         </h2>
                         <p
-                            v-if="shippingForm.errors.service_code"
+                            v-if="shippingForm.errors.shipping_option_id"
                             class="text-xs text-red-600"
                         >
-                            {{ shippingForm.errors.service_code }}
+                            {{ shippingForm.errors.shipping_option_id }}
+                        </p>
+                        <p
+                            v-for="warning in deliveryWarnings"
+                            :key="warning"
+                            class="text-xs text-amber-600"
+                        >
+                            {{ warning }}
                         </p>
 
                         <div class="flex flex-col gap-3">
                             <label
                                 v-for="option in deliveryOptions"
-                                :key="option.service_code"
+                                :key="option.id"
                                 :class="[
                                     'flex cursor-pointer items-center justify-between gap-4 rounded-xl p-4 transition',
-                                    shippingForm.service_code ===
-                                    option.service_code
+                                    shippingForm.shipping_option_id ===
+                                    option.id
                                         ? 'ring-2 ring-zinc-900 dark:ring-white'
                                         : 'ring-1 ring-zinc-200 hover:ring-zinc-300 dark:ring-zinc-700',
                                 ]"
                             >
                                 <input
-                                    v-model="shippingForm.service_code"
+                                    v-model="shippingForm.shipping_option_id"
                                     type="radio"
-                                    :value="option.service_code"
-                                    name="service_code"
+                                    :value="option.id"
+                                    name="shipping_option_id"
                                     class="sr-only"
                                 />
                                 <div class="flex items-start gap-3">
@@ -505,7 +638,7 @@ const steps = [
                                     <div class="flex flex-col">
                                         <span
                                             class="font-heading text-sm font-medium text-zinc-900 dark:text-white"
-                                            >{{ option.service_name }}</span
+                                            >{{ option.name }}</span
                                         >
                                         <span
                                             v-if="option.estimated_days"
@@ -536,7 +669,7 @@ const steps = [
                             <Button
                                 type="submit"
                                 :disabled="
-                                    !shippingForm.service_code ||
+                                    !shippingForm.shipping_option_id ||
                                     shippingForm.processing
                                 "
                             >
@@ -560,10 +693,11 @@ const steps = [
                         </div>
 
                         <p
-                            v-if="paymentForm.errors.payment_method_id"
-                            class="text-xs text-red-600"
+                            v-for="message in checkoutErrors"
+                            :key="message"
+                            class="text-sm text-red-600"
                         >
-                            {{ paymentForm.errors.payment_method_id }}
+                            {{ message }}
                         </p>
 
                         <p
@@ -651,6 +785,7 @@ const steps = [
                                     "
                                     :return-url="stripeData.return_url"
                                     :total="total"
+                                    :currency="currency"
                                 />
                             </div>
 

@@ -22,6 +22,7 @@ const items = computed<NavItem[]>(() => [
 
 function isActive(item: NavItem): boolean {
     const path = (page.url ?? '').split('?')[0];
+
     return item.exact ? path === item.href : path.startsWith(item.href);
 }
 </script>

@@ -2,8 +2,8 @@
 import { Lock } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
-import { useStripeElements } from '@/composables/useStripeElements';
 import { useShop } from '@/composables/useShop';
+import { useStripeElements } from '@/composables/useStripeElements';
 import { formatMoney } from '@/lib/format';
 
 const props = defineProps<{
@@ -11,10 +11,11 @@ const props = defineProps<{
     publishableKey: string;
     returnUrl: string;
     total?: number;
+    currency: string;
 }>();
 
 const mount = ref<HTMLElement | null>(null);
-const { currency, taxLabel } = useShop();
+const { taxLabel } = useShop();
 
 const { submitting, error, confirm } = useStripeElements(
     {
